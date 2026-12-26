@@ -4,7 +4,10 @@ from groq import Groq
 from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-import tempfile
+import io
+from html import escape
+from dotenv import load_dotenv
+load_dotenv()
 
 # --- PAGE CONFIG ---
 st.set_page_config(page_title="SkillMatch-AI: Resume Tailor", page_icon="⚡", layout="wide")
@@ -17,11 +20,11 @@ except Exception as e:
 
 # --- ENTERPRISE PDF GENERATOR (REPORTLAB) ---
 def generate_industry_pdf(name, email, phone, linkedin, github, optimized_content):
-    # Create temp file
-    temp_pdf = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+    # Keep applicant data in memory, not shared temporary files.
+    pdf_buffer = io.BytesIO()
     
     # Setup Document
-    doc = SimpleDocTemplate(temp_pdf.name, pagesize=letter,
+    doc = SimpleDocTemplate(pdf_buffer, pagesize=letter,
                             rightMargin=36, leftMargin=36,
                             topMargin=36, bottomMargin=18)
     
@@ -56,12 +59,12 @@ def generate_industry_pdf(name, email, phone, linkedin, github, optimized_conten
     flowables = []
 
     # --- Header Construction ---
-    flowables.append(Paragraph(name.upper(), title_style))
+    flowables.append(Paragraph(escape(name.upper()), title_style))
     
     contact_info = f"{email} | {phone}"
     if linkedin: contact_info += f" | {linkedin}"
     if github: contact_info += f" | {github}"
-    flowables.append(Paragraph(contact_info, contact_style))
+    flowables.append(Paragraph(escape(contact_info), contact_style))
     
     # --- Body Construction ---
     # Clean markdown bolding (Reportlab uses HTML-like tags)
@@ -74,21 +77,21 @@ def generate_industry_pdf(name, email, phone, linkedin, github, optimized_conten
             
         if line.startswith('# '):
             text = line.replace('# ', '').strip()
-            flowables.append(Paragraph(f"<b><u>{text}</u></b>", header_style))
+            flowables.append(Paragraph(f"<b><u>{escape(text)}</u></b>", header_style))
         elif line.startswith('## '):
             text = line.replace('## ', '').strip()
-            flowables.append(Paragraph(text, sub_header_style))
+            flowables.append(Paragraph(escape(text), sub_header_style))
         elif line.startswith('- '):
             text = line.replace('- ', '').strip()
             # Clean up smart quotes or unicode bullets that might slip through
             text = text.replace('•', '').strip()
-            flowables.append(Paragraph(f"&#8226; {text}", bullet_style))
+            flowables.append(Paragraph(f"&#8226; {escape(text)}", bullet_style))
         else:
-            flowables.append(Paragraph(line, body_style))
+            flowables.append(Paragraph(escape(line), body_style))
 
     # Build PDF
     doc.build(flowables)
-    return temp_pdf.name
+    return pdf_buffer.getvalue()
 
 
 # --- AI LOGIC (FAANG LEVEL) ---
@@ -98,7 +101,7 @@ def optimize_resume(raw_experience, job_description):
     Tailor the resume to the job while preserving verified facts. Include only skills supported by the provided experience. Never claim an ATS score or guarantee.
 
     WRITING RULES:
-    1. Use the Harvard/Google XYZ Formula for ALL bullet points: "Accomplished [X] as measured by [Y], by doing [Z]."
+    1. Use concise action-oriented bullet points. Include measurements only when the source provides them.
     2. Use metrics only when explicitly supported by the source. Never invent achievements, employers, dates, skills or qualifications.
     3. Mirror the exact terminology used in the Target Job Description.
     
@@ -126,7 +129,8 @@ def optimize_resume(raw_experience, job_description):
     response = client.chat.completions.create(
         messages=[{"role": "user", "content": prompt}],
         model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
-        temperature=0.2, 
+        temperature=0.2,
+        max_completion_tokens=2500, 
     )
     return response.choices[0].message.content
 
@@ -171,18 +175,17 @@ if submitted:
                 st.success("Draft generated. Verify every statement before applying.")
                 
                 # 2. Compile PDF
-                pdf_path = generate_industry_pdf(name, email, phone, linkedin, github, optimized_text)
+                pdf_bytes = generate_industry_pdf(name, email, phone, linkedin, github, optimized_text)
                 
                 # 3. Provide Download Button
-                with open(pdf_path, "rb") as pdf_file:
-                    st.download_button(
-                        label="⬇️ Download Industry-Level ATS PDF",
-                        data=pdf_file,
-                        file_name=f"{name.replace(' ', '_')}_Optimized_Resume.pdf",
-                        mime="application/pdf",
-                        use_container_width=True
-                    )
-                    
+                st.download_button(
+                    label="⬇️ Download Industry-Level ATS PDF",
+                    data=pdf_bytes,
+                    file_name=f"{name.replace(' ', '_')}_Optimized_Resume.pdf",
+                    mime="application/pdf",
+                    use_container_width=True
+                )
+                
                 with st.expander("👁️ Preview AI Output (Raw Data)", expanded=True):
                     st.markdown(optimized_text)
                     
