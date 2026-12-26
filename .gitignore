@@ -1,0 +1,13 @@
+# Keep local secrets and generated files out of Git
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+credentials.json
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.DS_Store
