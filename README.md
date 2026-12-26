@@ -150,7 +150,7 @@ AI/ML Engineer • Generative AI • Agentic AI • RAG
 
 ### Connect
 
-- 🌐 [Portfolio](https://arpita-portfolio-puce.vercel.app/)
+- 🌐 [Portfolio](https://tinyurl.com/imarpitajaiswal)
 - 💻 [GitHub](https://github.com/imarpitajaiswal)
 - 💼 [LinkedIn](https://www.linkedin.com/in/imarpitajaiswal/)
 - ✍️ [Medium](https://medium.com/@imarpitajaiswal)
